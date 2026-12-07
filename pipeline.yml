@@ -1,0 +1,232 @@
+# CI/CD pipeline – InsuraNext insurance platform
+#
+#   1. Quality     lint, formatting, secret scan, architecture rules, OpenAPI drift
+#   2. Tests       unit/integration/contract tests per service (80% coverage gate) + DB migrations on PostgreSQL
+#                  in-process end-to-end tests, frontend lint/typecheck/test/build
+#   3. Containers  build ALL images with Docker Compose, start the stack, run the black-box smoke test
+#   4. Publish     push every image to Docker Hub (only on main and on version tags, only if 1-3 passed)
+#
+# Runs on: every pull request (stages 1-3), every push to main (1-4), tags v*.*.* (1-4, version tags),
+# and manually from the Actions tab.
+#
+# One-time setup (repository Settings -> Secrets and variables -> Actions):
+#   Variables:  DOCKERHUB_USERNAME = your Docker Hub username
+#   Secrets:    DOCKERHUB_TOKEN    = Docker Hub access token with Read & Write permission
+name: pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  # ------------------------------------------------------------------ 1. quality
+  quality:
+    name: Quality (lint, secrets, architecture, API specs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            libs/insurance_common/pyproject.toml
+            services/*/requirements.txt
+      - name: Install
+        run: |
+          pip install ./libs/insurance_common ruff bcrypt pyyaml
+          for f in services/*/requirements.txt; do pip install -r "$f"; done
+      - name: Secret scan
+        run: python harness/check_secrets.py
+      - name: Architecture rules
+        run: python harness/check_architecture.py
+      - name: Lint
+        run: ruff check .
+      - name: Formatting
+        run: ruff format --check .
+      - name: OpenAPI specs match the code
+        run: python scripts/export_openapi.py --check
+
+  # ------------------------------------------------------------------ 2. tests
+  service-tests:
+    name: Tests - ${{ matrix.service }}
+    needs: quality
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [auth-service, customer-service, premium-service, policy-service, payment-service,
+                  notification-service, admin-service, document-service, claims-service, gateway]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: ci_db }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ci" --health-interval 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            libs/insurance_common/pyproject.toml
+            services/${{ matrix.service }}/requirements.txt
+      - name: Install
+        run: |
+          pip install ../../libs/insurance_common pytest pytest-cov
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Unit, integration and contract tests (coverage >= 80%)
+        run: pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80 -p no:logging
+      - name: Database migrations apply, match the models and roll back
+        if: matrix.service != 'gateway'
+        env:
+          DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci_db  # secret-scan: ignore (throwaway CI database)
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+
+  e2e:
+    name: End-to-end (in-process) + event contracts
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            libs/insurance_common/pyproject.toml
+            services/*/requirements.txt
+      - name: Install
+        run: |
+          pip install ./libs/insurance_common pytest bcrypt
+          for f in services/*/requirements.txt; do pip install -r "$f"; done
+      - run: pytest -q -p no:logging tests/e2e
+
+  frontend:
+    name: Frontend (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # ------------------------------------------------------------------ 3. containers
+  containers:
+    name: Docker images + full-stack smoke test
+    needs: [service-tests, e2e, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment for the test stack
+        run: cp config/env/.env.dev.example .env
+      - name: Build every image and start the platform (waits until all containers are healthy)
+        run: docker compose up -d --build --wait --wait-timeout 600
+      - name: Containers
+        run: docker compose ps
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Black-box smoke test through the gateway
+        run: |
+          pip install httpx
+          python scripts/smoke_e2e.py --base-url http://localhost:8081
+      - name: Logs (on failure)
+        if: failure()
+        run: docker compose logs --no-color | tail -n 400
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  # ------------------------------------------------------------------ 4. publish
+  publish:
+    name: Publish ${{ matrix.image }} to Docker Hub
+    needs: containers
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [auth-service, customer-service, premium-service, policy-service, payment-service,
+                notification-service, admin-service, document-service, claims-service, gateway, frontend]
+    steps:
+      - name: Check Docker Hub settings
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error::Set variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN (Read & Write) in Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Short commit id
+        id: rev
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=sha-${{ steps.rev.outputs.short }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image == 'frontend' && 'frontend' || '.' }}
+          file: ${{ matrix.image == 'frontend' && 'frontend/Dockerfile' || format('services/{0}/Dockerfile', matrix.image) }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+      - name: Vulnerability report (informational)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.image }}:sha-${{ steps.rev.outputs.short }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
