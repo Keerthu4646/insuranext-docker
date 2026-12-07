@@ -354,11 +354,9 @@ components:
           title: Insured Name
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         gross_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Annual Premium
         risk_flags:
           items:
@@ -443,11 +441,9 @@ components:
           title: Insured Name
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         gross_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Annual Premium
         risk_flags:
           items:
@@ -530,15 +526,12 @@ components:
           title: Avg Review Hours
         gross_written_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Written Premium
         payments_collected:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Payments Collected
         payments_refunded:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Payments Refunded
         failed_payments:
           type: integer

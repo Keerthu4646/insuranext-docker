@@ -411,7 +411,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           title: Amount Claimed
         description:
           type: string
@@ -455,7 +454,6 @@ components:
           title: Insured Name
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         claim_type:
           type: string
@@ -479,7 +477,6 @@ components:
           title: Description
         amount_claimed:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Amount Claimed
         currency:
           type: string
@@ -502,7 +499,6 @@ components:
         approved_amount:
           anyOf:
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           - type: 'null'
           title: Approved Amount
         decision_reason:
@@ -552,7 +548,6 @@ components:
         recommended_amount:
           anyOf:
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           - type: 'null'
           title: Recommended Amount
         recommendation_note:
@@ -615,11 +610,9 @@ components:
           title: Awaiting Decision
         amount_claimed_open:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Amount Claimed Open
         amount_approved:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Amount Approved
         approval_rate:
           anyOf:
@@ -653,7 +646,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           - type: 'null'
           title: Approved Amount
         reason:
@@ -707,7 +699,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           - type: 'null'
           title: Amount
         note:

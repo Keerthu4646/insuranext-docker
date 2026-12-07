@@ -268,7 +268,6 @@ components:
             maximum: 20.0
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Factor
       additionalProperties: false
       type: object
@@ -291,7 +290,6 @@ components:
           title: Max Age
         factor:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Factor
       additionalProperties: false
       type: object
@@ -314,7 +312,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           title: Sum Insured
         term_years:
           type: integer
@@ -423,7 +420,6 @@ components:
           title: Currency
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         term_years:
           type: integer
@@ -433,50 +429,40 @@ components:
           title: Age
         base_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Base Premium
         age_factor:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Age Factor
         loadings:
           additionalProperties:
             type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Loadings
         loading_pct:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Loading Pct
         discounts:
           additionalProperties:
             type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Discounts
         discount_pct:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Discount Pct
         min_premium_applied:
           type: boolean
           title: Min Premium Applied
         net_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Net Annual Premium
         tax_rate:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Tax Rate
         tax_amount:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Tax Amount
         gross_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Annual Premium
         payment_frequency:
           type: string
@@ -489,7 +475,6 @@ components:
           title: Installments Per Year
         installment_amount:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Installment Amount
       type: object
       required:
@@ -560,7 +545,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Base Rate
           description: Per 1,000 sum insured per year
         min_premium:
@@ -568,21 +552,18 @@ components:
           - type: number
             minimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Min Premium
         min_sum_insured:
           anyOf:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Min Sum Insured
         max_sum_insured:
           anyOf:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Max Sum Insured
         min_age:
           type: integer
@@ -616,7 +597,6 @@ components:
             anyOf:
             - type: number
             - type: string
-              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Loadings
         term_discounts:
@@ -624,7 +604,6 @@ components:
             anyOf:
             - type: number
             - type: string
-              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Term Discounts
         ncb_slab:
@@ -633,7 +612,6 @@ components:
               anyOf:
               - type: number
               - type: string
-                pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
             type: object
           - type: 'null'
           title: Ncb Slab
@@ -659,20 +637,16 @@ components:
       properties:
         base_rate:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Base Rate
           description: Per 1,000 sum insured per year
         min_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Min Premium
         min_sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Min Sum Insured
         max_sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Max Sum Insured
         min_age:
           type: integer
@@ -704,20 +678,17 @@ components:
         loadings:
           additionalProperties:
             type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Loadings
         term_discounts:
           additionalProperties:
             type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           type: object
           title: Term Discounts
         ncb_slab:
           anyOf:
           - additionalProperties:
               type: string
-              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
             type: object
           - type: 'null'
           title: Ncb Slab
@@ -752,7 +723,6 @@ components:
             maximum: 1.0
             minimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Tax Rate
         monthly_loading:
           anyOf:
@@ -760,7 +730,6 @@ components:
             maximum: 1.0
             minimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Monthly Loading
         max_total_discount:
           anyOf:
@@ -768,7 +737,6 @@ components:
             maximum: 1.0
             minimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Max Total Discount
         products:
           additionalProperties:
@@ -797,15 +765,12 @@ components:
           default: INR
         tax_rate:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Tax Rate
         monthly_loading:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Monthly Loading
         max_total_discount:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Max Total Discount
         products:
           additionalProperties:

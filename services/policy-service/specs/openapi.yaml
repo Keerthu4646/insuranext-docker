@@ -510,7 +510,6 @@ components:
           title: Status
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         term_years:
           type: integer
@@ -523,11 +522,9 @@ components:
           title: Payment Frequency
         installment_amount:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Installment Amount
         gross_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Annual Premium
         currency:
           type: string
@@ -670,7 +667,6 @@ components:
           title: Product
         sum_insured:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Sum Insured
         term_years:
           type: integer
@@ -700,11 +696,9 @@ components:
           title: Rule Set Version
         installment_amount:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Installment Amount
         gross_annual_premium:
           type: string
-          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
           title: Gross Annual Premium
         currency:
           type: string
@@ -757,7 +751,6 @@ components:
           - type: number
             exclusiveMinimum: 0.0
           - type: string
-            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           title: Sum Insured
         term_years:
           type: integer
