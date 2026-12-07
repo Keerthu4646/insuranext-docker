@@ -46,18 +46,21 @@ jobs:
           cache-dependency-path: |
             libs/insurance_common/pyproject.toml
             services/*/requirements.txt
+      # Lint first: installing the shared library below writes build files into libs/, which ruff would lint too.
+      - name: Install linter
+        run: pip install ruff
+      - name: Lint
+        run: ruff check .
+      - name: Formatting
+        run: ruff format --check .
       - name: Install
         run: |
-          pip install ./libs/insurance_common ruff bcrypt pyyaml
+          pip install ./libs/insurance_common bcrypt pyyaml
           for f in services/*/requirements.txt; do pip install -r "$f"; done
       - name: Secret scan
         run: python harness/check_secrets.py
       - name: Architecture rules
         run: python harness/check_architecture.py
-      - name: Lint
-        run: ruff check .
-      - name: Formatting
-        run: ruff format --check .
       - name: OpenAPI specs match the code
         run: python scripts/export_openapi.py --check
 
