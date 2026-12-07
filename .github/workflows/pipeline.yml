@@ -226,10 +226,10 @@ jobs:
             REVISION=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
-      - name: Vulnerability report (informational)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.image }}:sha-${{ steps.rev.outputs.short }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "0"
+      - name: Vulnerability report (informational, never blocks)
+        continue-on-error: true
+        env:
+          IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.image }}:sha-${{ steps.rev.outputs.short }}
+        run: |
+          docker run --rm aquasec/trivy:latest image --no-progress \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "$IMAGE"
