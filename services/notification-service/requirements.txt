@@ -1,0 +1,1 @@
+# Service-specific runtime dependencies (shared deps come from libs/insurance_common)

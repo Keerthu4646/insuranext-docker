@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: insurance-platform-config
+  labels:
+    app.kubernetes.io/part-of: insurance-platform
+data:
+  ENVIRONMENT: {{ .Values.global.environment | quote }}
+  TENANT_ID: {{ .Values.global.tenantId | quote }}
+  LOG_LEVEL: {{ .Values.global.logLevel | quote }}
+  JWT_ISSUER: "insurance-auth"
+  JWT_AUDIENCE: "insurance-platform"
+  AUTH_JWKS_URL: "http://auth-service:8000/auth/.well-known/jwks.json"
+  RUN_MIGRATIONS: "false"

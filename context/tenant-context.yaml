@@ -1,0 +1,18 @@
+# Tenant context – loaded by every service (env TENANT_ID) and by agents before generation.
+tenant_id: insuranext
+display_name: InsuraNext Ltd.
+jurisdiction: IN
+currency: INR
+timezone: Asia/Kolkata
+locale: en-IN
+regulator: IRDAI            # informational only – no regulatory filings are automated
+products: [HEALTH, MOTOR, LIFE]
+quote_validity_days: 30
+max_start_date_offset_days: 60
+tax:
+  name: GST
+  rate: 0.18
+support_contact:
+  email: support@insuranext.example
+  phone: "+911800000000"
+document_templates_version: "1.0"

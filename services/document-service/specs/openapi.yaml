@@ -1,0 +1,1008 @@
+openapi: 3.1.0
+info:
+  title: Document / RAG Service
+  description: Generates structured, versioned documents from events, stores them
+    (PostgreSQL + Azure Blob Storage), embeds them with Azure AI Foundry and answers
+    questions with citations (RAG).
+  version: 1.0.0
+paths:
+  /documents/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_documents_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Documents Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /documents:
+    get:
+      tags:
+      - documents
+      summary: List documents (own + product terms for customers)
+      operationId: list_documents_documents_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: doc_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - QUOTE
+            - POLICY_SCHEDULE
+            - NOTICE
+            - RECEIPT
+            - PRODUCT_TERMS
+            - CLAIM_DECISION
+            type: string
+          - type: 'null'
+          title: Doc Type
+      - name: policy_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentSummary'
+                title: Response List Documents Documents Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /documents/search:
+    post:
+      tags:
+      - documents
+      summary: Semantic search over documents (RAG retrieval)
+      operationId: search_documents_search_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /documents/rag-context:
+    post:
+      tags:
+      - documents
+      summary: Grounding context bundle for an LLM
+      operationId: rag_context_documents_rag_context_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RagContext'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /documents/ask:
+    post:
+      tags:
+      - documents
+      summary: Ask a question; answer generated from your documents with citations
+        (RAG)
+      operationId: ask_documents_ask_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /documents/rag-status:
+    get:
+      tags:
+      - documents
+      summary: Which storage and models the RAG pipeline is using
+      operationId: rag_status_documents_rag_status_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RagStatus'
+      security:
+      - HTTPBearer: []
+  /documents/reindex:
+    post:
+      tags:
+      - documents
+      summary: Re-embed chunks and upload missing documents to Blob (admin)
+      operationId: reindex_documents_reindex_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReindexRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReindexResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /documents/{document_id}:
+    get:
+      tags:
+      - documents
+      summary: Get structured document
+      operationId: get_document_documents__document_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /documents/{document_id}/markdown:
+    get:
+      tags:
+      - documents
+      summary: Rendered markdown with front matter
+      operationId: get_markdown_documents__document_id__markdown_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/plain:
+              schema:
+                type: string
+            text/markdown: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /documents/{document_id}/summary:
+    post:
+      tags:
+      - documents
+      summary: Plain-language AI summary of one document, with section citations
+      operationId: summarize_document_documents__document_id__summary_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /documents/{document_id}/pdf:
+    get:
+      tags:
+      - documents
+      summary: Download the document as a branded PDF
+      operationId: download_pdf_documents__document_id__pdf_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/pdf: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AskCitation:
+      properties:
+        n:
+          type: integer
+          title: N
+          description: Number used in the answer text, e.g. [1]
+        document_id:
+          type: string
+          title: Document Id
+        section_id:
+          type: string
+          title: Section Id
+        doc_type:
+          type: string
+          enum:
+          - QUOTE
+          - POLICY_SCHEDULE
+          - NOTICE
+          - RECEIPT
+          - PRODUCT_TERMS
+          - CLAIM_DECISION
+          title: Doc Type
+        title:
+          type: string
+          title: Title
+        section_title:
+          type: string
+          title: Section Title
+        version:
+          type: integer
+          title: Version
+        checksum:
+          type: string
+          title: Checksum
+        excerpt:
+          type: string
+          title: Excerpt
+      type: object
+      required:
+      - n
+      - document_id
+      - section_id
+      - doc_type
+      - title
+      - section_title
+      - version
+      - checksum
+      - excerpt
+      title: AskCitation
+    AskRequest:
+      properties:
+        question:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Question
+        top_k:
+          type: integer
+          maximum: 8.0
+          minimum: 1.0
+          title: Top K
+          default: 5
+        filters:
+          $ref: '#/components/schemas/SearchFilters'
+      additionalProperties: false
+      type: object
+      required:
+      - question
+      title: AskRequest
+    AskResponse:
+      properties:
+        question:
+          type: string
+          title: Question
+        answer:
+          type: string
+          title: Answer
+        status:
+          type: string
+          enum:
+          - answered
+          - no_answer
+          - extractive
+          title: Status
+        grounded:
+          type: boolean
+          title: Grounded
+          description: True when every claim is backed by a cited source
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        citations:
+          items:
+            $ref: '#/components/schemas/AskCitation'
+          type: array
+          title: Citations
+        retrieved:
+          type: integer
+          title: Retrieved
+        latency_ms:
+          type: integer
+          title: Latency Ms
+        guardrails:
+          items:
+            type: string
+          type: array
+          title: Guardrails
+          description: Guardrail decisions for this answer, e.g. input:redacted_pan,
+            access:blocked_records, output:unsupported_amount
+      type: object
+      required:
+      - question
+      - answer
+      - status
+      - grounded
+      - model
+      - citations
+      - retrieved
+      - latency_ms
+      title: AskResponse
+    Citation:
+      properties:
+        document_id:
+          type: string
+          title: Document Id
+        section_id:
+          type: string
+          title: Section Id
+        doc_type:
+          type: string
+          enum:
+          - QUOTE
+          - POLICY_SCHEDULE
+          - NOTICE
+          - RECEIPT
+          - PRODUCT_TERMS
+          - CLAIM_DECISION
+          title: Doc Type
+        template_version:
+          type: string
+          title: Template Version
+        version:
+          type: integer
+          title: Version
+        checksum:
+          type: string
+          title: Checksum
+      type: object
+      required:
+      - document_id
+      - section_id
+      - doc_type
+      - template_version
+      - version
+      - checksum
+      title: Citation
+    DocumentOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        doc_type:
+          type: string
+          enum:
+          - QUOTE
+          - POLICY_SCHEDULE
+          - NOTICE
+          - RECEIPT
+          - PRODUCT_TERMS
+          - CLAIM_DECISION
+          title: Doc Type
+        title:
+          type: string
+          title: Title
+        product:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+        policy_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+        quote_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quote Id
+        version:
+          type: integer
+          title: Version
+        template_version:
+          type: string
+          title: Template Version
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        customer_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer Id
+        schema_version:
+          type: string
+          title: Schema Version
+        checksum:
+          type: string
+          title: Checksum
+        storage_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Storage Path
+          description: Azure Blob path of the Markdown copy (null when stored in the
+            database only)
+        meta:
+          additionalProperties: true
+          type: object
+          title: Meta
+        sections:
+          items:
+            $ref: '#/components/schemas/Section'
+          type: array
+          title: Sections
+      type: object
+      required:
+      - id
+      - doc_type
+      - title
+      - product
+      - policy_id
+      - quote_id
+      - version
+      - template_version
+      - created_at
+      - customer_id
+      - schema_version
+      - checksum
+      - storage_path
+      - meta
+      - sections
+      title: DocumentOut
+    DocumentSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        doc_type:
+          type: string
+          enum:
+          - QUOTE
+          - POLICY_SCHEDULE
+          - NOTICE
+          - RECEIPT
+          - PRODUCT_TERMS
+          - CLAIM_DECISION
+          title: Doc Type
+        title:
+          type: string
+          title: Title
+        product:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+        policy_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+        quote_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quote Id
+        version:
+          type: integer
+          title: Version
+        template_version:
+          type: string
+          title: Template Version
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - doc_type
+      - title
+      - product
+      - policy_id
+      - quote_id
+      - version
+      - template_version
+      - created_at
+      title: DocumentSummary
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    RagContext:
+      properties:
+        query:
+          type: string
+          title: Query
+        context:
+          type: string
+          title: Context
+          description: Prompt-ready context; every passage is tagged with its [n]
+            citation index
+        citations:
+          items:
+            $ref: '#/components/schemas/Citation'
+          type: array
+          title: Citations
+        instructions:
+          type: string
+          title: Instructions
+      type: object
+      required:
+      - query
+      - context
+      - citations
+      - instructions
+      title: RagContext
+    RagStatus:
+      properties:
+        embedding_model:
+          type: string
+          title: Embedding Model
+        answer_model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Model
+        document_store:
+          type: string
+          title: Document Store
+        answers:
+          type: string
+          enum:
+          - ai
+          - extractive
+          title: Answers
+      type: object
+      required:
+      - embedding_model
+      - answer_model
+      - document_store
+      - answers
+      title: RagStatus
+    ReindexRequest:
+      properties:
+        reembed:
+          type: boolean
+          title: Reembed
+          default: true
+        upload_missing:
+          type: boolean
+          title: Upload Missing
+          default: true
+      additionalProperties: false
+      type: object
+      title: ReindexRequest
+    ReindexResult:
+      properties:
+        embedding_model:
+          type: string
+          title: Embedding Model
+        document_store:
+          type: string
+          title: Document Store
+        chunks_reembedded:
+          type: integer
+          title: Chunks Reembedded
+        documents_uploaded:
+          type: integer
+          title: Documents Uploaded
+        chunks_pending:
+          type: integer
+          title: Chunks Pending
+        documents_missing_in_store:
+          type: integer
+          title: Documents Missing In Store
+      type: object
+      required:
+      - embedding_model
+      - document_store
+      - chunks_reembedded
+      - documents_uploaded
+      - chunks_pending
+      - documents_missing_in_store
+      title: ReindexResult
+    SearchFilters:
+      properties:
+        doc_type:
+          anyOf:
+          - type: string
+            enum:
+            - QUOTE
+            - POLICY_SCHEDULE
+            - NOTICE
+            - RECEIPT
+            - PRODUCT_TERMS
+            - CLAIM_DECISION
+          - type: 'null'
+          title: Doc Type
+        product:
+          anyOf:
+          - type: string
+            enum:
+            - HEALTH
+            - MOTOR
+            - LIFE
+          - type: 'null'
+          title: Product
+        policy_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+      additionalProperties: false
+      type: object
+      title: SearchFilters
+    SearchHit:
+      properties:
+        document_id:
+          type: string
+          title: Document Id
+        doc_type:
+          type: string
+          enum:
+          - QUOTE
+          - POLICY_SCHEDULE
+          - NOTICE
+          - RECEIPT
+          - PRODUCT_TERMS
+          - CLAIM_DECISION
+          title: Doc Type
+        title:
+          type: string
+          title: Title
+        product:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+        policy_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+        section_id:
+          type: string
+          title: Section Id
+        section_title:
+          type: string
+          title: Section Title
+        text:
+          type: string
+          title: Text
+        score:
+          type: number
+          title: Score
+        citation:
+          $ref: '#/components/schemas/Citation'
+      type: object
+      required:
+      - document_id
+      - doc_type
+      - title
+      - product
+      - policy_id
+      - section_id
+      - section_title
+      - text
+      - score
+      - citation
+      title: SearchHit
+    SearchRequest:
+      properties:
+        query:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Query
+        top_k:
+          type: integer
+          maximum: 20.0
+          minimum: 1.0
+          title: Top K
+          default: 5
+        filters:
+          $ref: '#/components/schemas/SearchFilters'
+      additionalProperties: false
+      type: object
+      required:
+      - query
+      title: SearchRequest
+    SearchResponse:
+      properties:
+        query:
+          type: string
+          title: Query
+        hits:
+          items:
+            $ref: '#/components/schemas/SearchHit'
+          type: array
+          title: Hits
+      type: object
+      required:
+      - query
+      - hits
+      title: SearchResponse
+    Section:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        content:
+          type: string
+          title: Content
+      type: object
+      required:
+      - id
+      - title
+      - content
+      title: Section
+    SummaryResponse:
+      properties:
+        document_id:
+          type: string
+          title: Document Id
+        title:
+          type: string
+          title: Title
+        status:
+          type: string
+          enum:
+          - ai
+          - extractive
+          title: Status
+          description: ai = written by the Foundry chat model; extractive = first
+            sentence of each section
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        headline:
+          type: string
+          title: Headline
+        points:
+          items:
+            type: string
+          type: array
+          title: Points
+          description: Plain-language key points; each ends with [n] section citations
+        sections:
+          items:
+            $ref: '#/components/schemas/SummarySection'
+          type: array
+          title: Sections
+        checksum:
+          type: string
+          title: Checksum
+          description: Checksum of the document version that was summarised
+        cached:
+          type: boolean
+          title: Cached
+        latency_ms:
+          type: integer
+          title: Latency Ms
+      type: object
+      required:
+      - document_id
+      - title
+      - status
+      - model
+      - headline
+      - points
+      - sections
+      - checksum
+      - cached
+      - latency_ms
+      title: SummaryResponse
+    SummarySection:
+      properties:
+        n:
+          type: integer
+          title: N
+          description: Number used in the summary text, e.g. [3]
+        section_id:
+          type: string
+          title: Section Id
+        section_title:
+          type: string
+          title: Section Title
+      type: object
+      required:
+      - n
+      - section_id
+      - section_title
+      title: SummarySection
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

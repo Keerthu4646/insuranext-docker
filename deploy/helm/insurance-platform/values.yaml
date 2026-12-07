@@ -1,0 +1,114 @@
+# Base values (cloud-agnostic Kubernetes). Environment overlays: values-dev/staging/prod.yaml
+global:
+  imageRegistry: ghcr.io/your-org/insurance
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+  environment: dev
+  tenantId: insuranext
+  logLevel: INFO
+  # Kubernetes Secret created by External Secrets Operator / sealed-secrets (never by this chart).
+  # Keys: DATABASE_URL_<SERVICE>, REDIS_URL, JWT_PRIVATE_KEY, BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD
+  existingSecret: insurance-platform-secrets
+
+ingress:
+  enabled: true
+  className: nginx
+  host: insurance.example.com
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+  tls:
+    enabled: true
+    secretName: insurance-platform-tls
+  # namespace label of the ingress controller, used by NetworkPolicies
+  controllerNamespaceSelector:
+    kubernetes.io/metadata.name: ingress-nginx
+
+defaults:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70 }
+
+# kind: python  -> port 8000, DB + migrations, JWKS verification
+services:
+  auth-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_AUTH
+    allowFrom: [gateway, customer-service, premium-service, policy-service, payment-service, notification-service, admin-service, document-service, claims-service]
+    secretEnv: [JWT_PRIVATE_KEY, BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD]
+    env: {}
+  customer-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_CUSTOMER
+    allowFrom: [gateway, policy-service, claims-service]
+    secretEnv: [KYC_ID_PEPPER]
+    env: {}
+  premium-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_PREMIUM
+    allowFrom: [gateway, policy-service]
+    env:
+      PREMIUM_MAKER_CHECKER: "true"
+  policy-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_POLICY
+    allowFrom: [gateway, payment-service, admin-service, claims-service]
+    env:
+      CUSTOMER_SERVICE_URL: http://customer-service:8000
+      PREMIUM_SERVICE_URL: http://premium-service:8000
+      POLICY_REQUIRE_KYC: "false"
+      POLICY_AUTO_APPROVE_MAX_SI: "0"
+  payment-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_PAYMENT
+    allowFrom: [gateway]
+    env:
+      POLICY_SERVICE_URL: http://policy-service:8000
+      PAYMENT_PROVIDER: mock
+  notification-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_NOTIFICATION
+    allowFrom: [gateway]
+    env:
+      NOTIFICATION_EMAIL_PROVIDER: console
+  admin-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_ADMIN
+    allowFrom: [gateway]
+    env:
+      POLICY_SERVICE_URL: http://policy-service:8000
+  document-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_DOCUMENT
+    allowFrom: [gateway]
+    # Keys are optional: with workload identity (recommended) leave them out of the secret.
+    optionalSecretEnv: [AZURE_OPENAI_API_KEY, AZURE_STORAGE_CONNECTION_STRING]
+    env:
+      DOCUMENT_STORE: database
+      EMBEDDER: hashing
+      LLM_PROVIDER: none
+  claims-service:
+    kind: python
+    databaseSecretKey: DATABASE_URL_CLAIMS
+    allowFrom: [gateway]
+    env:
+      POLICY_SERVICE_URL: http://policy-service:8000
+      CUSTOMER_SERVICE_URL: http://customer-service:8000
+      CLAIMS_REQUIRE_KYC: "true"
+  gateway:
+    kind: gateway
+    port: 8080
+    allowFromIngress: true
+    allowFrom: [frontend]
+    env:
+      CORS_ORIGINS: '["https://insurance.example.com"]'
+      UPSTREAM_TIMEOUT_SECONDS: "90"
+      RATE_LIMIT_PER_MINUTE: "300"
+      LOGIN_RATE_LIMIT_PER_MINUTE: "10"
+      ROUTES: '{"auth":"http://auth-service:8000","customers":"http://customer-service:8000","quotes":"http://policy-service:8000","policies":"http://policy-service:8000","premium":"http://premium-service:8000","payments":"http://payment-service:8000","notifications":"http://notification-service:8000","admin":"http://admin-service:8000","documents":"http://document-service:8000","claims":"http://claims-service:8000"}'
+  frontend:
+    kind: static
+    port: 8080
+    allowFromIngress: true
+    env: {}

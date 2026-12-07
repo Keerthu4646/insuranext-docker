@@ -1,0 +1,811 @@
+openapi: 3.1.0
+info:
+  title: Claims Service
+  description: Customers file claims on active policies; staff review with policy
+    checks and an AI claim check (RAG on Azure AI Foundry, advisory); an admin makes
+    the final approve/reject decision.
+  version: 1.0.0
+paths:
+  /claims/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_claims_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Claims Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims:
+    post:
+      tags:
+      - claims
+      summary: File a claim on one of your active policies
+      operationId: file_claim_claims_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - claims
+      summary: List claims (own for customers, all for staff)
+      operationId: list_claims_claims_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - SUBMITTED
+            - IN_REVIEW
+            - INFO_REQUESTED
+            - APPROVED
+            - REJECTED
+            - WITHDRAWN
+            type: string
+          - type: 'null'
+          title: Status
+      - name: policy_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClaimOut'
+                title: Response List Claims Claims Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/stats:
+    get:
+      tags:
+      - claims
+      summary: Claim volumes and amounts (staff)
+      operationId: claim_stats_claims_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimStats'
+      security:
+      - HTTPBearer: []
+  /claims/{claim_id}:
+    get:
+      tags:
+      - claims
+      summary: Get a claim with its timeline
+      operationId: get_claim_claims__claim_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/{claim_id}/respond:
+    post:
+      tags:
+      - claims
+      summary: Reply to an information request (customer)
+      operationId: respond_claims__claim_id__respond_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/{claim_id}/withdraw:
+    post:
+      tags:
+      - claims
+      summary: Withdraw an open claim (customer)
+      operationId: withdraw_claims__claim_id__withdraw_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Withdraw'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/{claim_id}/request-info:
+    post:
+      tags:
+      - claims
+      summary: Ask the customer for more information (underwriter/admin)
+      operationId: request_info_claims__claim_id__request_info_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestInfo'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/{claim_id}/recommend:
+    post:
+      tags:
+      - claims
+      summary: Recommend approve or reject (underwriter/admin); admin makes the final
+        decision
+      operationId: recommend_claims__claim_id__recommend_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recommend'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /claims/{claim_id}/decide:
+    post:
+      tags:
+      - claims
+      summary: 'Final decision: approve or reject the claim (admin only)'
+      operationId: decide_claims__claim_id__decide_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Claim Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decide'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Check:
+      properties:
+        code:
+          type: string
+          title: Code
+        result:
+          type: string
+          enum:
+          - PASS
+          - WARN
+          - FAIL
+          title: Result
+        message:
+          type: string
+          title: Message
+        rule:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rule
+      type: object
+      required:
+      - code
+      - result
+      - message
+      title: Check
+    ClaimCreate:
+      properties:
+        policy_id:
+          type: string
+          maxLength: 36
+          minLength: 1
+          title: Policy Id
+        claim_type:
+          type: string
+          enum:
+          - HOSPITALISATION
+          - DAY_CARE
+          - PRE_POST_HOSPITALISATION
+          - ACCIDENT_DAMAGE
+          - THEFT
+          - NATURAL_CALAMITY
+          - THIRD_PARTY
+          - DEATH
+          - TERMINAL_ILLNESS
+          title: Claim Type
+        incident_date:
+          type: string
+          format: date
+          title: Incident Date
+        amount_claimed:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
+          title: Amount Claimed
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 20
+          title: Description
+          description: What happened, where, and the treatment or damage
+      additionalProperties: false
+      type: object
+      required:
+      - policy_id
+      - claim_type
+      - incident_date
+      - amount_claimed
+      - description
+      title: ClaimCreate
+    ClaimOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        claim_number:
+          type: string
+          title: Claim Number
+        customer_id:
+          type: string
+          title: Customer Id
+        policy_id:
+          type: string
+          title: Policy Id
+        policy_number:
+          type: string
+          title: Policy Number
+        product:
+          type: string
+          title: Product
+        insured_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Insured Name
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        claim_type:
+          type: string
+          enum:
+          - HOSPITALISATION
+          - DAY_CARE
+          - PRE_POST_HOSPITALISATION
+          - ACCIDENT_DAMAGE
+          - THEFT
+          - NATURAL_CALAMITY
+          - THIRD_PARTY
+          - DEATH
+          - TERMINAL_ILLNESS
+          title: Claim Type
+        incident_date:
+          type: string
+          format: date
+          title: Incident Date
+        description:
+          type: string
+          title: Description
+        amount_claimed:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Amount Claimed
+        currency:
+          type: string
+          title: Currency
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - IN_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - REJECTED
+          - WITHDRAWN
+          title: Status
+        info_request:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Info Request
+        approved_amount:
+          anyOf:
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Approved Amount
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        row_version:
+          type: integer
+          title: Row Version
+        checks:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Check'
+            type: array
+          - type: 'null'
+          title: Checks
+        ai_assessment:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Ai Assessment
+          description: RAG assessment by Azure AI Foundry (advisory, staff only)
+        recommendation:
+          anyOf:
+          - type: string
+            enum:
+            - APPROVE
+            - REJECT
+          - type: 'null'
+          title: Recommendation
+        recommended_amount:
+          anyOf:
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Recommended Amount
+        recommendation_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recommendation Note
+        recommended_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recommended By
+        decided_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decided By
+        timeline:
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
+          type: array
+          title: Timeline
+          default: []
+      type: object
+      required:
+      - id
+      - claim_number
+      - customer_id
+      - policy_id
+      - policy_number
+      - product
+      - insured_name
+      - sum_insured
+      - claim_type
+      - incident_date
+      - description
+      - amount_claimed
+      - currency
+      - status
+      - info_request
+      - approved_amount
+      - decision_reason
+      - decided_at
+      - created_at
+      - updated_at
+      - row_version
+      title: ClaimOut
+    ClaimStats:
+      properties:
+        by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Status
+        open_claims:
+          type: integer
+          title: Open Claims
+        awaiting_decision:
+          type: integer
+          title: Awaiting Decision
+        amount_claimed_open:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Amount Claimed Open
+        amount_approved:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Amount Approved
+        approval_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Approval Rate
+      type: object
+      required:
+      - by_status
+      - open_claims
+      - awaiting_decision
+      - amount_claimed_open
+      - amount_approved
+      - approval_rate
+      title: ClaimStats
+    Decide:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+          description: row_version you are acting on (optimistic locking)
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          title: Decision
+        approved_amount:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
+          - type: 'null'
+          title: Approved Amount
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - decision
+      - reason
+      title: Decide
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Message:
+      properties:
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Message
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      title: Message
+    Recommend:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+          description: row_version you are acting on (optimistic locking)
+        recommendation:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          title: Recommendation
+        amount:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
+          - type: 'null'
+          title: Amount
+        note:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - recommendation
+      - note
+      title: Recommend
+    RequestInfo:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+          description: row_version you are acting on (optimistic locking)
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Message
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - message
+      title: RequestInfo
+    TimelineEntry:
+      properties:
+        at:
+          type: string
+          format: date-time
+          title: At
+        actor_role:
+          type: string
+          title: Actor Role
+        action:
+          type: string
+          title: Action
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        internal:
+          type: boolean
+          title: Internal
+      type: object
+      required:
+      - at
+      - actor_role
+      - action
+      - note
+      - internal
+      title: TimelineEntry
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    Withdraw:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: Withdraw
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

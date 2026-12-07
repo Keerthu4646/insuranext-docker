@@ -1,0 +1,11 @@
+global:
+  environment: dev
+  logLevel: DEBUG
+ingress:
+  host: insurance.dev.example.com
+  tls: { enabled: false }
+defaults:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }

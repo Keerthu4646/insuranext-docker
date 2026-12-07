@@ -1,0 +1,817 @@
+openapi: 3.1.0
+info:
+  title: Policy Service
+  description: Owns quotes and the policy lifecycle (PENDING_REVIEW → APPROVED → ACTIVE
+    / REJECTED / CANCELLED).
+  version: 1.0.0
+paths:
+  /policies/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_policies_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Policies Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /quotes:
+    get:
+      tags:
+      - quotes
+      summary: List my quotes
+      operationId: list_quotes_quotes_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/QuoteOut'
+                type: array
+                title: Response List Quotes Quotes Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - quotes
+      summary: Request a priced quote
+      operationId: create_quote_quotes_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /quotes/{quote_id}:
+    get:
+      tags:
+      - quotes
+      summary: Get a quote
+      operationId: get_quote_quotes__quote_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: quote_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Quote Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policies:
+    post:
+      tags:
+      - policies
+      summary: Buy a policy from a quote
+      operationId: purchase_policies_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - policies
+      summary: List policies (own for customers, all for staff)
+      operationId: list_policies_policies_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - PENDING_REVIEW
+            - APPROVED
+            - REJECTED
+            - ACTIVE
+            - CANCELLED
+            type: string
+          - type: 'null'
+          title: Status
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - HEALTH
+            - MOTOR
+            - LIFE
+            type: string
+          - type: 'null'
+          title: Product
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PolicyOut'
+                title: Response List Policies Policies Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policies/{policy_id}:
+    get:
+      tags:
+      - policies
+      summary: Get a policy
+      operationId: get_policy_policies__policy_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policies/{policy_id}/history:
+    get:
+      tags:
+      - policies
+      summary: Policy status history
+      operationId: history_policies__policy_id__history_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryOut'
+                title: Response History Policies  Policy Id  History Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policies/{policy_id}/decision:
+    post:
+      tags:
+      - policies
+      summary: Approve or reject (underwriter/admin)
+      operationId: decide_policies__policy_id__decision_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policies/{policy_id}/cancel:
+    post:
+      tags:
+      - policies
+      summary: Cancel a policy
+      operationId: cancel_policies__policy_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    CancelRequest:
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 5
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: CancelRequest
+    DecisionRequest:
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          title: Decision
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - decision
+      title: DecisionRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HistoryOut:
+      properties:
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          type: string
+          title: To Status
+        actor_id:
+          type: string
+          title: Actor Id
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - from_status
+      - to_status
+      - actor_id
+      - reason
+      - at
+      title: HistoryOut
+    InsuredIn:
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Full Name
+        date_of_birth:
+          type: string
+          format: date
+          title: Date Of Birth
+        smoker:
+          type: boolean
+          title: Smoker
+          default: false
+        pre_existing_conditions:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Pre Existing Conditions
+        hazardous_occupation:
+          type: boolean
+          title: Hazardous Occupation
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - full_name
+      - date_of_birth
+      title: InsuredIn
+    MotorIn:
+      properties:
+        registration_number:
+          type: string
+          pattern: ^[A-Z0-9-]{6,13}$
+          title: Registration Number
+        make_model:
+          type: string
+          maxLength: 80
+          minLength: 2
+          title: Make Model
+        vehicle_age_years:
+          type: integer
+          maximum: 30.0
+          minimum: 0.0
+          title: Vehicle Age Years
+        claim_free_years:
+          type: integer
+          maximum: 50.0
+          minimum: 0.0
+          title: Claim Free Years
+      additionalProperties: false
+      type: object
+      required:
+      - registration_number
+      - make_model
+      - vehicle_age_years
+      - claim_free_years
+      title: MotorIn
+    PolicyOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        customer_id:
+          type: string
+          title: Customer Id
+        quote_id:
+          type: string
+          title: Quote Id
+        product:
+          type: string
+          enum:
+          - HEALTH
+          - MOTOR
+          - LIFE
+          title: Product
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - APPROVED
+          - REJECTED
+          - ACTIVE
+          - CANCELLED
+          title: Status
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        term_years:
+          type: integer
+          title: Term Years
+        payment_frequency:
+          type: string
+          enum:
+          - ANNUAL
+          - MONTHLY
+          title: Payment Frequency
+        installment_amount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Installment Amount
+        gross_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Annual Premium
+        currency:
+          type: string
+          title: Currency
+        insured:
+          additionalProperties: true
+          type: object
+          title: Insured
+        motor:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Motor
+        premium_breakdown:
+          additionalProperties: true
+          type: object
+          title: Premium Breakdown
+        rule_set_version:
+          type: integer
+          title: Rule Set Version
+        requested_start_date:
+          type: string
+          format: date
+          title: Requested Start Date
+        start_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Start Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        paid_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Paid Until
+        policy_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Number
+        decision_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision By
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        activated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Activated At
+        cancelled_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancelled Reason
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - customer_id
+      - quote_id
+      - product
+      - status
+      - sum_insured
+      - term_years
+      - payment_frequency
+      - installment_amount
+      - gross_annual_premium
+      - currency
+      - insured
+      - motor
+      - premium_breakdown
+      - rule_set_version
+      - requested_start_date
+      - start_date
+      - end_date
+      - paid_until
+      - policy_number
+      - decision_by
+      - decision_reason
+      - decided_at
+      - activated_at
+      - cancelled_reason
+      - created_at
+      title: PolicyOut
+    PurchaseRequest:
+      properties:
+        quote_id:
+          type: string
+          maxLength: 36
+          minLength: 36
+          title: Quote Id
+        requested_start_date:
+          type: string
+          format: date
+          title: Requested Start Date
+      additionalProperties: false
+      type: object
+      required:
+      - quote_id
+      - requested_start_date
+      title: PurchaseRequest
+    QuoteOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        customer_id:
+          type: string
+          title: Customer Id
+        product:
+          type: string
+          enum:
+          - HEALTH
+          - MOTOR
+          - LIFE
+          title: Product
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        term_years:
+          type: integer
+          title: Term Years
+        payment_frequency:
+          type: string
+          enum:
+          - ANNUAL
+          - MONTHLY
+          title: Payment Frequency
+        insured:
+          additionalProperties: true
+          type: object
+          title: Insured
+        motor:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Motor
+        premium_breakdown:
+          additionalProperties: true
+          type: object
+          title: Premium Breakdown
+        rule_set_version:
+          type: integer
+          title: Rule Set Version
+        installment_amount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Installment Amount
+        gross_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Annual Premium
+        currency:
+          type: string
+          title: Currency
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - CONVERTED
+          - EXPIRED
+          title: Status
+        valid_until:
+          type: string
+          format: date
+          title: Valid Until
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - customer_id
+      - product
+      - sum_insured
+      - term_years
+      - payment_frequency
+      - insured
+      - motor
+      - premium_breakdown
+      - rule_set_version
+      - installment_amount
+      - gross_annual_premium
+      - currency
+      - status
+      - valid_until
+      - created_at
+      title: QuoteOut
+    QuoteRequest:
+      properties:
+        product:
+          type: string
+          enum:
+          - HEALTH
+          - MOTOR
+          - LIFE
+          title: Product
+        sum_insured:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
+          title: Sum Insured
+        term_years:
+          type: integer
+          maximum: 50.0
+          minimum: 1.0
+          title: Term Years
+        payment_frequency:
+          type: string
+          enum:
+          - ANNUAL
+          - MONTHLY
+          title: Payment Frequency
+          default: ANNUAL
+        insured:
+          $ref: '#/components/schemas/InsuredIn'
+        motor:
+          anyOf:
+          - $ref: '#/components/schemas/MotorIn'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - product
+      - sum_insured
+      - term_years
+      - insured
+      title: QuoteRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

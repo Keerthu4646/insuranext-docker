@@ -1,0 +1,7 @@
+# Service-specific runtime dependencies (shared deps come from libs/insurance_common)
+# Azure AI Foundry (OpenAI v1 endpoint) and Azure Blob Storage
+openai>=1.60
+azure-storage-blob>=12.20
+azure-identity>=1.17
+# Branded PDF downloads
+fpdf2>=2.8

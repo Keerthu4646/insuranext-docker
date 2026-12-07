@@ -1,0 +1,209 @@
+# Local / dev environment. Copy config/env/.env.dev.example to .env first:
+#   cp config/env/.env.dev.example .env && docker compose up --build
+# Gateway: http://localhost:8080   Frontend: http://localhost:3000
+name: insurance-platform
+
+x-service-env: &service-env
+  ENVIRONMENT: ${ENVIRONMENT:-dev}
+  TENANT_ID: ${TENANT_ID:-insuranext}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  REDIS_URL: redis://redis:6379/0
+  AUTH_JWKS_URL: http://auth-service:8000/auth/.well-known/jwks.json
+  JWT_ISSUER: insurance-auth
+  JWT_AUDIENCE: insurance-platform
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [backend]
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insurance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/compose/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-insurance}"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  # Creates any missing service database on every start (init-db.sql only runs on a brand-new volume,
+  # so services added later - like claims-service - still get their database).
+  db-init:
+    image: postgres:16-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-insurance}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for db in auth_db customer_db premium_db policy_db payment_db notification_db admin_db document_db claims_db; do
+          psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$$db'" | grep -q 1 || psql -d postgres -c "CREATE DATABASE $$db"
+        done
+    restart: "no"
+    networks: [backend]
+
+  auth-service:
+    <<: *service
+    build: { context: ., dockerfile: services/auth-service/Dockerfile }
+    image: insurance/auth-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/auth_db
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_KEY_FILE: /app/data/jwt_private.pem
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?set BOOTSTRAP_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD}
+    volumes: [authkeys:/app/data]
+
+  customer-service:
+    <<: *service
+    build: { context: ., dockerfile: services/customer-service/Dockerfile }
+    image: insurance/customer-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/customer_db
+      KYC_ID_PEPPER: ${KYC_ID_PEPPER:-dev-only-kyc-pepper-change-me}   # keyed hash of ID numbers; set a random value outside dev
+
+  premium-service:
+    <<: *service
+    build: { context: ., dockerfile: services/premium-service/Dockerfile }
+    image: insurance/premium-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/premium_db
+      PREMIUM_MAKER_CHECKER: ${PREMIUM_MAKER_CHECKER:-true}
+
+  policy-service:
+    <<: *service
+    build: { context: ., dockerfile: services/policy-service/Dockerfile }
+    image: insurance/policy-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/policy_db
+      CUSTOMER_SERVICE_URL: http://customer-service:8000
+      PREMIUM_SERVICE_URL: http://premium-service:8000
+      POLICY_REQUIRE_KYC: ${POLICY_REQUIRE_KYC:-false}
+      POLICY_AUTO_APPROVE_MAX_SI: ${POLICY_AUTO_APPROVE_MAX_SI:-0}
+
+  payment-service:
+    <<: *service
+    build: { context: ., dockerfile: services/payment-service/Dockerfile }
+    image: insurance/payment-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/payment_db
+      POLICY_SERVICE_URL: http://policy-service:8000
+      PAYMENT_PROVIDER: mock
+
+  notification-service:
+    <<: *service
+    build: { context: ., dockerfile: services/notification-service/Dockerfile }
+    image: insurance/notification-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/notification_db
+      NOTIFICATION_EMAIL_PROVIDER: ${NOTIFICATION_EMAIL_PROVIDER:-console}
+
+  admin-service:
+    <<: *service
+    build: { context: ., dockerfile: services/admin-service/Dockerfile }
+    image: insurance/admin-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/admin_db
+      POLICY_SERVICE_URL: http://policy-service:8000
+
+  document-service:
+    <<: *service
+    build: { context: ., dockerfile: services/document-service/Dockerfile }
+    image: insurance/document-service:${TAG:-dev}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/document_db
+      # RAG on Azure (all optional; empty = local mode). See docs/azure-rag-setup.md
+      DOCUMENT_STORE: ${DOCUMENT_STORE:-database}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-insuranext-documents}
+      EMBEDDER: ${EMBEDDER:-hashing}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+      AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-5-nano}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-2500}   # GPT-5 models use part of this for thinking
+      RAG_TOP_K: ${RAG_TOP_K:-5}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}   # gpt-5-nano: fast, cheap; dropped automatically for non-reasoning models
+
+  claims-service:
+    <<: *service
+    build: { context: ., dockerfile: services/claims-service/Dockerfile }
+    image: insurance/claims-service:${TAG:-dev}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insurance}:${POSTGRES_PASSWORD}@postgres:5432/claims_db
+      POLICY_SERVICE_URL: http://policy-service:8000
+      CUSTOMER_SERVICE_URL: http://customer-service:8000
+      CLAIMS_REQUIRE_KYC: ${CLAIMS_REQUIRE_KYC:-true}   # verified KYC needed to file and to approve a claim
+
+  gateway:
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    image: insurance/gateway:${TAG:-dev}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
+      TENANT_ID: ${TENANT_ID:-insuranext}
+      AUTH_JWKS_URL: http://auth-service:8000/auth/.well-known/jwks.json
+      REDIS_URL: redis://redis:6379/1
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
+      UPSTREAM_TIMEOUT_SECONDS: "90"   # AI answers can take longer than normal API calls
+    depends_on: [auth-service, customer-service, premium-service, policy-service, payment-service, notification-service, admin-service, document-service, claims-service]
+    ports: ["8081:8080"]
+    networks: [backend, frontend]
+
+  frontend:
+    build: { context: ./frontend }
+    image: insurance/frontend:${TAG:-dev}
+    restart: unless-stopped
+    depends_on: [gateway]
+    ports: ["3000:8080"]
+    networks: [frontend]
+
+networks:
+  backend:
+  frontend:
+
+volumes:
+  pgdata:
+  redisdata:
+  authkeys:

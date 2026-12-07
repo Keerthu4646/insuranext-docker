@@ -1,0 +1,33 @@
+# Event payload contracts (required keys). Source of truth for producers AND consumers.
+# Verified by tests/e2e (every event produced in the journey is checked) – see harness/guardrails.md.
+_policy_snapshot: &policy
+  [id, customer_id, quote_id, product, status, sum_insured, term_years, payment_frequency, installment_amount,
+   gross_annual_premium, currency, insured, motor, premium_breakdown, rule_set_version, requested_start_date,
+   start_date, end_date, paid_until, policy_number, decision_reason]
+_claim_snapshot: &claim
+  [id, claim_number, customer_id, policy_id, policy_number, product, insured_name, sum_insured, claim_type,
+   incident_date, description, amount_claimed, currency, status, info_request, approved_amount, decision_reason]
+_payment_snapshot: &payment
+  [id, policy_id, customer_id, amount, currency, method, method_masked, status, provider_ref, failure_reason, paid_at]
+
+user.registered: [user_id, email, roles]
+customer.created: [customer_id, email, full_name, phone, kyc_status]
+customer.updated: [customer_id, email, full_name, phone, kyc_status]
+premium.ruleset.activated: [version, activated_by]
+quote.created: [id, customer_id, product, sum_insured, term_years, payment_frequency, insured, motor, premium_breakdown,
+                rule_set_version, installment_amount, gross_annual_premium, currency, status, valid_until]
+policy.submitted: *policy
+policy.approved: *policy
+policy.rejected: *policy
+policy.activated: *policy
+policy.cancelled: *policy
+payment.completed: *payment
+payment.failed: *payment
+payment.refunded: *payment
+document.generated: [document_id, doc_type, customer_id, policy_id, title]
+claim.submitted: *claim
+claim.info_requested: *claim
+claim.approved: *claim
+claim.rejected: *claim
+claim.withdrawn: *claim
+claim.assessed: [claim_id, status, recommendation, summary, reasons, missing_documents, questions, citations, model, guardrails]

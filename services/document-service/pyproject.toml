@@ -1,0 +1,10 @@
+[project]
+name = "document-service"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["insurance-common", "openai>=1.60", "azure-storage-blob>=12.20", "azure-identity>=1.17", "fpdf2>=2.8"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Dialect sqlite"]

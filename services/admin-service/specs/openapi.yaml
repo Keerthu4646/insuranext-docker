@@ -1,0 +1,592 @@
+openapi: 3.1.0
+info:
+  title: Admin Service
+  description: 'Back-office: underwriting review queue, review notes/decisions and
+    reporting read models.'
+  version: 1.0.0
+paths:
+  /admin/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_admin_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Admin Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reviews:
+    get:
+      tags:
+      - admin
+      summary: Incoming policies / review queue
+      operationId: list_reviews_admin_reviews_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+            - CANCELLED
+            type: string
+          - type: 'null'
+          default: PENDING
+          title: Status
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+      - name: assigned_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assigned To
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewOut'
+                title: Response List Reviews Admin Reviews Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reviews/{policy_id}:
+    get:
+      tags:
+      - admin
+      summary: Review detail with notes
+      operationId: get_review_admin_reviews__policy_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reviews/{policy_id}/assign:
+    post:
+      tags:
+      - admin
+      summary: Assign reviewer (defaults to self)
+      operationId: assign_admin_reviews__policy_id__assign_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reviews/{policy_id}/notes:
+    post:
+      tags:
+      - admin
+      summary: Add review note
+      operationId: add_note_admin_reviews__policy_id__notes_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reviews/{policy_id}/decision:
+    post:
+      tags:
+      - admin
+      summary: Approve / reject via policy-service
+      operationId: decide_admin_reviews__policy_id__decision_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Policy Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/reports/summary:
+    get:
+      tags:
+      - admin
+      summary: Portfolio & operations summary
+      operationId: summary_admin_reports_summary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    AssignRequest:
+      properties:
+        assignee_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Assignee Id
+      additionalProperties: false
+      type: object
+      title: AssignRequest
+    DecisionRequest:
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+          title: Decision
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - decision
+      title: DecisionRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    NoteOut:
+      properties:
+        author_id:
+          type: string
+          title: Author Id
+        note:
+          type: string
+          title: Note
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - author_id
+      - note
+      - created_at
+      title: NoteOut
+    NoteRequest:
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+          minLength: 2
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - note
+      title: NoteRequest
+    ReviewDetail:
+      properties:
+        policy_id:
+          type: string
+          title: Policy Id
+        customer_id:
+          type: string
+          title: Customer Id
+        product:
+          type: string
+          title: Product
+        insured_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Insured Name
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        gross_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Annual Premium
+        risk_flags:
+          items:
+            type: string
+          type: array
+          title: Risk Flags
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+          title: Status
+        assigned_to:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assigned To
+        decided_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decided By
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        submitted_at:
+          type: string
+          format: date-time
+          title: Submitted At
+        snapshot:
+          additionalProperties: true
+          type: object
+          title: Snapshot
+        notes:
+          items:
+            $ref: '#/components/schemas/NoteOut'
+          type: array
+          title: Notes
+      type: object
+      required:
+      - policy_id
+      - customer_id
+      - product
+      - insured_name
+      - sum_insured
+      - gross_annual_premium
+      - risk_flags
+      - status
+      - assigned_to
+      - decided_by
+      - decision_reason
+      - decided_at
+      - submitted_at
+      - snapshot
+      - notes
+      title: ReviewDetail
+    ReviewOut:
+      properties:
+        policy_id:
+          type: string
+          title: Policy Id
+        customer_id:
+          type: string
+          title: Customer Id
+        product:
+          type: string
+          title: Product
+        insured_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Insured Name
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        gross_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Annual Premium
+        risk_flags:
+          items:
+            type: string
+          type: array
+          title: Risk Flags
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+          title: Status
+        assigned_to:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assigned To
+        decided_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decided By
+        decision_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Reason
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        submitted_at:
+          type: string
+          format: date-time
+          title: Submitted At
+      type: object
+      required:
+      - policy_id
+      - customer_id
+      - product
+      - insured_name
+      - sum_insured
+      - gross_annual_premium
+      - risk_flags
+      - status
+      - assigned_to
+      - decided_by
+      - decision_reason
+      - decided_at
+      - submitted_at
+      title: ReviewOut
+    Summary:
+      properties:
+        policies_by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Policies By Status
+        policies_by_product:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Policies By Product
+        pending_reviews:
+          type: integer
+          title: Pending Reviews
+        approval_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Approval Rate
+        avg_review_hours:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Review Hours
+        gross_written_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Written Premium
+        payments_collected:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Payments Collected
+        payments_refunded:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Payments Refunded
+        failed_payments:
+          type: integer
+          title: Failed Payments
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+      type: object
+      required:
+      - policies_by_status
+      - policies_by_product
+      - pending_reviews
+      - approval_rate
+      - avg_review_hours
+      - gross_written_premium
+      - payments_collected
+      - payments_refunded
+      - failed_payments
+      - generated_at
+      title: Summary
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

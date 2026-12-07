@@ -1,0 +1,366 @@
+openapi: 3.1.0
+info:
+  title: Payment Service
+  description: Charges policy installments through a provider adapter; idempotent;
+    no raw card data.
+  version: 1.0.0
+paths:
+  /payments/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_payments_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Payments Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /payments:
+    post:
+      tags:
+      - payments
+      summary: Pay the next installment of a policy
+      operationId: create_payment_payments_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_\-]+$
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOut'
+        '200':
+          description: Idempotent replay of an earlier request
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - payments
+      summary: List payments (own for customers, all for staff)
+      operationId: list_payments_payments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentOut'
+                title: Response List Payments Payments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /payments/{payment_id}:
+    get:
+      tags:
+      - payments
+      summary: Get a payment
+      operationId: get_payment_payments__payment_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Payment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /payments/{payment_id}/refund:
+    post:
+      tags:
+      - payments
+      summary: Refund a payment (admin)
+      operationId: refund_payments__payment_id__refund_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Payment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PaymentOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        policy_id:
+          type: string
+          title: Policy Id
+        customer_id:
+          type: string
+          title: Customer Id
+        amount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Amount
+        currency:
+          type: string
+          title: Currency
+        method:
+          type: string
+          enum:
+          - CARD
+          - UPI
+          title: Method
+        method_masked:
+          type: string
+          title: Method Masked
+        status:
+          type: string
+          enum:
+          - SUCCEEDED
+          - FAILED
+          - REFUNDED
+          title: Status
+        provider_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Ref
+        failure_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Reason
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        paid_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Paid At
+        refunded_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Refunded At
+        refund_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Refund Reason
+      type: object
+      required:
+      - id
+      - policy_id
+      - customer_id
+      - amount
+      - currency
+      - method
+      - method_masked
+      - status
+      - provider_ref
+      - failure_reason
+      - created_at
+      - paid_at
+      - refunded_at
+      - refund_reason
+      title: PaymentOut
+    PaymentRequest:
+      properties:
+        policy_id:
+          type: string
+          maxLength: 36
+          minLength: 36
+          title: Policy Id
+        method:
+          type: string
+          enum:
+          - CARD
+          - UPI
+          title: Method
+        card_token:
+          anyOf:
+          - type: string
+            pattern: ^tok_[A-Za-z0-9_]{6,64}$
+          - type: 'null'
+          title: Card Token
+        upi_vpa:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9.\-_]{2,64}@[A-Za-z]{2,32}$
+          - type: 'null'
+          title: Upi Vpa
+      additionalProperties: false
+      type: object
+      required:
+      - policy_id
+      - method
+      title: PaymentRequest
+    RefundRequest:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 5
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: RefundRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

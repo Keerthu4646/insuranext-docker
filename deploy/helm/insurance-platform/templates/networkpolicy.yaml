@@ -1,0 +1,39 @@
+{{- /* Zero-trust networking: deny all ingress, then allow only the declared callers per service. */ -}}
+{{- $root := . -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- if $svc.allowFromIngress }}
+    - from:
+        - namespaceSelector:
+            matchLabels: {{- toYaml $root.Values.ingress.controllerNamespaceSelector | nindent 14 }}
+    {{- end }}
+    {{- if $svc.allowFrom }}
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: {{- toYaml $svc.allowFrom | nindent 18 }}
+    {{- end }}
+    - from:   # Prometheus scraping
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+{{- end }}

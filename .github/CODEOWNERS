@@ -1,0 +1,14 @@
+# Review checkpoints – a code owner must approve before merge (branch protection: "Require review from Code Owners").
+*                                   @your-org/platform-architects
+/context/                           @your-org/product-owners @your-org/platform-architects
+/docs/specs/                        @your-org/product-owners @your-org/platform-architects
+/services/*/specs/                  @your-org/platform-architects
+/contracts/                         @your-org/platform-architects
+/services/auth-service/             @your-org/security
+/services/payment-service/          @your-org/security @your-org/payments
+/services/premium-service/          @your-org/actuarial @your-org/underwriting-eng
+/services/policy-service/           @your-org/underwriting-eng
+/libs/insurance_common/             @your-org/platform-architects @your-org/security
+/harness/                           @your-org/platform-architects @your-org/security
+/deploy/ /.github/                  @your-org/devops @your-org/security
+**/migrations/                      @your-org/dba

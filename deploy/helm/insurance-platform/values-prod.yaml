@@ -1,0 +1,27 @@
+global:
+  environment: prod
+ingress:
+  host: insurance.example.com
+defaults:
+  replicas: 3
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 12, targetCPUUtilizationPercentage: 65 }
+services:
+  document-service:
+    env:
+      DOCUMENT_STORE: azure-blob
+      AZURE_STORAGE_ACCOUNT_URL: https://<storage-account>.blob.core.windows.net
+      AZURE_STORAGE_CONTAINER: insuranext-documents
+      EMBEDDER: azure-openai
+      LLM_PROVIDER: azure-openai
+      AZURE_OPENAI_ENDPOINT: https://<foundry-resource>.openai.azure.com/
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: text-embedding-3-small
+      AZURE_OPENAI_CHAT_DEPLOYMENT: gpt-5-nano
+  policy-service:
+    env:
+      POLICY_REQUIRE_KYC: "true"
+  notification-service:
+    env:
+      NOTIFICATION_EMAIL_PROVIDER: smtp

@@ -1,0 +1,35 @@
+# Lint guardrail – shared by every Python service (CI: `ruff check .` and `ruff format --check .`)
+line-length = 170
+target-version = "py312"
+extend-exclude = ["**/migrations/versions/*", "frontend"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "N", "PL"]
+ignore = [
+  "S101",     # asserts are used deliberately as structural guardians and in tests
+  "PLR0913",  # FastAPI endpoints legitimately take many params
+  "PLR2004",
+  "PLR0911", "PLR0912", "PLR0915",
+  "B008",     # FastAPI Depends() in defaults is idiomatic
+  "RUF012",
+  "N802", "N806",  # SQLAlchemy/Pydantic naming idioms
+  "SIM117",
+  "UP040",
+  "RUF001", "RUF002", "RUF003",  # en-dash, × and ₹-style typography is intentional in documents
+  "N818",     # domain error names (NotFound, Conflict) read better without Error suffix
+  "PLR0917",
+  "RUF007",
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "S107", "PLC0415", "S311", "RUF015", "C416"]
+"tests/**" = ["S105", "S106", "S107", "PLC0415", "C416"]
+"scripts/**" = ["T201", "PLC0415", "E402"]
+"**/doc_templates.py" = ["E501"]  # long-form product wording
+"**/embedding.py" = ["E501"]
+"libs/insurance_common/insurance_common/db.py" = ["N803"]  # SQLAlchemy declarative Base parameter
+"**/schemas.py" = ["S105"]  # token_type = "Bearer" is not a secret
+"**/migrations/env.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["insurance_common", "app"]

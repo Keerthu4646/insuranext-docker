@@ -1,0 +1,916 @@
+openapi: 3.1.0
+info:
+  title: Premium Calculation Service
+  description: Owns versioned premium rule sets and calculates premiums deterministically.
+  version: 1.0.0
+paths:
+  /premium/audit-log:
+    get:
+      tags:
+      - governance
+      summary: List audit entries (admin)
+      operationId: list_audit_premium_audit_log_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Audit Premium Audit Log Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /premium/calculate:
+    post:
+      tags:
+      - premium
+      summary: Calculate premium with the active rule set
+      operationId: calculate_premium_premium_calculate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalculationResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /premium/products:
+    get:
+      tags:
+      - premium
+      summary: Eligibility limits from the active rule set
+      operationId: products_premium_products_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ProductLimits'
+                type: array
+                title: Response Products Premium Products Get
+      security:
+      - HTTPBearer: []
+  /premium/rule-sets:
+    get:
+      tags:
+      - premium
+      summary: List rule sets (admin)
+      operationId: list_rule_sets_premium_rule_sets_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/RuleSetOut'
+                type: array
+                title: Response List Rule Sets Premium Rule Sets Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - premium
+      summary: Create DRAFT rule set (admin)
+      operationId: create_rule_set_premium_rule_sets_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleSetIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSetOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /premium/rule-sets/active:
+    get:
+      tags:
+      - premium
+      summary: Active rule set
+      operationId: get_active_premium_rule_sets_active_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSetOut'
+      security:
+      - HTTPBearer: []
+  /premium/rule-sets/{version}:
+    get:
+      tags:
+      - premium
+      summary: Get rule set (admin)
+      operationId: get_rule_set_premium_rule_sets__version__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Version
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSetOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - premium
+      summary: Update DRAFT rule set (admin)
+      operationId: update_rule_set_premium_rule_sets__version__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleSetIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSetOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /premium/rule-sets/{version}/activate:
+    post:
+      tags:
+      - premium
+      summary: Activate DRAFT rule set (admin, maker-checker)
+      operationId: activate_rule_set_premium_rule_sets__version__activate_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Version
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSetOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AgeBand-Input:
+      properties:
+        min_age:
+          type: integer
+          maximum: 120.0
+          minimum: 0.0
+          title: Min Age
+        max_age:
+          type: integer
+          maximum: 120.0
+          minimum: 0.0
+          title: Max Age
+        factor:
+          anyOf:
+          - type: number
+            maximum: 20.0
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Factor
+      additionalProperties: false
+      type: object
+      required:
+      - min_age
+      - max_age
+      - factor
+      title: AgeBand
+    AgeBand-Output:
+      properties:
+        min_age:
+          type: integer
+          maximum: 120.0
+          minimum: 0.0
+          title: Min Age
+        max_age:
+          type: integer
+          maximum: 120.0
+          minimum: 0.0
+          title: Max Age
+        factor:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Factor
+      additionalProperties: false
+      type: object
+      required:
+      - min_age
+      - max_age
+      - factor
+      title: AgeBand
+    CalculationRequest:
+      properties:
+        product:
+          type: string
+          enum:
+          - HEALTH
+          - MOTOR
+          - LIFE
+          title: Product
+        sum_insured:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
+          title: Sum Insured
+        term_years:
+          type: integer
+          maximum: 50.0
+          minimum: 1.0
+          title: Term Years
+        payment_frequency:
+          type: string
+          enum:
+          - ANNUAL
+          - MONTHLY
+          title: Payment Frequency
+          default: ANNUAL
+        insured:
+          $ref: '#/components/schemas/InsuredInput'
+        motor:
+          anyOf:
+          - $ref: '#/components/schemas/MotorInput'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - product
+      - sum_insured
+      - term_years
+      - insured
+      title: CalculationRequest
+    CalculationResult:
+      properties:
+        calculation_id:
+          type: string
+          title: Calculation Id
+        breakdown:
+          $ref: '#/components/schemas/PremiumBreakdown'
+      type: object
+      required:
+      - calculation_id
+      - breakdown
+      title: CalculationResult
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    InsuredInput:
+      properties:
+        date_of_birth:
+          type: string
+          format: date
+          title: Date Of Birth
+        smoker:
+          type: boolean
+          title: Smoker
+          default: false
+        pre_existing_conditions:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Pre Existing Conditions
+        hazardous_occupation:
+          type: boolean
+          title: Hazardous Occupation
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - date_of_birth
+      title: InsuredInput
+    MotorInput:
+      properties:
+        vehicle_age_years:
+          type: integer
+          maximum: 30.0
+          minimum: 0.0
+          title: Vehicle Age Years
+        claim_free_years:
+          type: integer
+          maximum: 50.0
+          minimum: 0.0
+          title: Claim Free Years
+      additionalProperties: false
+      type: object
+      required:
+      - vehicle_age_years
+      - claim_free_years
+      title: MotorInput
+    PremiumBreakdown:
+      properties:
+        product:
+          type: string
+          enum:
+          - HEALTH
+          - MOTOR
+          - LIFE
+          title: Product
+        rule_set_version:
+          type: integer
+          title: Rule Set Version
+        currency:
+          type: string
+          title: Currency
+        sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Sum Insured
+        term_years:
+          type: integer
+          title: Term Years
+        age:
+          type: integer
+          title: Age
+        base_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Base Premium
+        age_factor:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Age Factor
+        loadings:
+          additionalProperties:
+            type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Loadings
+        loading_pct:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Loading Pct
+        discounts:
+          additionalProperties:
+            type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Discounts
+        discount_pct:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Discount Pct
+        min_premium_applied:
+          type: boolean
+          title: Min Premium Applied
+        net_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Net Annual Premium
+        tax_rate:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Tax Rate
+        tax_amount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Tax Amount
+        gross_annual_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Gross Annual Premium
+        payment_frequency:
+          type: string
+          enum:
+          - ANNUAL
+          - MONTHLY
+          title: Payment Frequency
+        installments_per_year:
+          type: integer
+          title: Installments Per Year
+        installment_amount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Installment Amount
+      type: object
+      required:
+      - product
+      - rule_set_version
+      - currency
+      - sum_insured
+      - term_years
+      - age
+      - base_premium
+      - age_factor
+      - loadings
+      - loading_pct
+      - discounts
+      - discount_pct
+      - min_premium_applied
+      - net_annual_premium
+      - tax_rate
+      - tax_amount
+      - gross_annual_premium
+      - payment_frequency
+      - installments_per_year
+      - installment_amount
+      title: PremiumBreakdown
+    ProductLimits:
+      properties:
+        product:
+          type: string
+          title: Product
+        min_sum_insured:
+          type: string
+          title: Min Sum Insured
+        max_sum_insured:
+          type: string
+          title: Max Sum Insured
+        min_age:
+          type: integer
+          title: Min Age
+        max_age:
+          type: integer
+          title: Max Age
+        min_term:
+          type: integer
+          title: Min Term
+        max_term:
+          type: integer
+          title: Max Term
+        risk_factors:
+          items:
+            type: string
+          type: array
+          title: Risk Factors
+      type: object
+      required:
+      - product
+      - min_sum_insured
+      - max_sum_insured
+      - min_age
+      - max_age
+      - min_term
+      - max_term
+      - risk_factors
+      title: ProductLimits
+    ProductRules-Input:
+      properties:
+        base_rate:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Base Rate
+          description: Per 1,000 sum insured per year
+        min_premium:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Min Premium
+        min_sum_insured:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Min Sum Insured
+        max_sum_insured:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Max Sum Insured
+        min_age:
+          type: integer
+          minimum: 0.0
+          title: Min Age
+        max_age:
+          type: integer
+          maximum: 120.0
+          title: Max Age
+        min_term:
+          type: integer
+          minimum: 1.0
+          title: Min Term
+        max_term:
+          type: integer
+          maximum: 50.0
+          title: Max Term
+        max_age_at_expiry:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Age At Expiry
+        age_bands:
+          items:
+            $ref: '#/components/schemas/AgeBand-Input'
+          type: array
+          minItems: 1
+          title: Age Bands
+        loadings:
+          additionalProperties:
+            anyOf:
+            - type: number
+            - type: string
+              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Loadings
+        term_discounts:
+          additionalProperties:
+            anyOf:
+            - type: number
+            - type: string
+              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Term Discounts
+        ncb_slab:
+          anyOf:
+          - additionalProperties:
+              anyOf:
+              - type: number
+              - type: string
+                pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+            type: object
+          - type: 'null'
+          title: Ncb Slab
+        older_vehicle_age_threshold:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Older Vehicle Age Threshold
+      additionalProperties: false
+      type: object
+      required:
+      - base_rate
+      - min_premium
+      - min_sum_insured
+      - max_sum_insured
+      - min_age
+      - max_age
+      - min_term
+      - max_term
+      - age_bands
+      title: ProductRules
+    ProductRules-Output:
+      properties:
+        base_rate:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Base Rate
+          description: Per 1,000 sum insured per year
+        min_premium:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Min Premium
+        min_sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Min Sum Insured
+        max_sum_insured:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Max Sum Insured
+        min_age:
+          type: integer
+          minimum: 0.0
+          title: Min Age
+        max_age:
+          type: integer
+          maximum: 120.0
+          title: Max Age
+        min_term:
+          type: integer
+          minimum: 1.0
+          title: Min Term
+        max_term:
+          type: integer
+          maximum: 50.0
+          title: Max Term
+        max_age_at_expiry:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Age At Expiry
+        age_bands:
+          items:
+            $ref: '#/components/schemas/AgeBand-Output'
+          type: array
+          minItems: 1
+          title: Age Bands
+        loadings:
+          additionalProperties:
+            type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Loadings
+        term_discounts:
+          additionalProperties:
+            type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          type: object
+          title: Term Discounts
+        ncb_slab:
+          anyOf:
+          - additionalProperties:
+              type: string
+              pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+            type: object
+          - type: 'null'
+          title: Ncb Slab
+        older_vehicle_age_threshold:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Older Vehicle Age Threshold
+      additionalProperties: false
+      type: object
+      required:
+      - base_rate
+      - min_premium
+      - min_sum_insured
+      - max_sum_insured
+      - min_age
+      - max_age
+      - min_term
+      - max_term
+      - age_bands
+      title: ProductRules
+    RuleSetConfig-Input:
+      properties:
+        currency:
+          type: string
+          const: INR
+          title: Currency
+          default: INR
+        tax_rate:
+          anyOf:
+          - type: number
+            maximum: 1.0
+            minimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Tax Rate
+        monthly_loading:
+          anyOf:
+          - type: number
+            maximum: 1.0
+            minimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Monthly Loading
+        max_total_discount:
+          anyOf:
+          - type: number
+            maximum: 1.0
+            minimum: 0.0
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Max Total Discount
+        products:
+          additionalProperties:
+            $ref: '#/components/schemas/ProductRules-Input'
+          propertyNames:
+            enum:
+            - HEALTH
+            - MOTOR
+            - LIFE
+          type: object
+          title: Products
+      additionalProperties: false
+      type: object
+      required:
+      - tax_rate
+      - monthly_loading
+      - max_total_discount
+      - products
+      title: RuleSetConfig
+    RuleSetConfig-Output:
+      properties:
+        currency:
+          type: string
+          const: INR
+          title: Currency
+          default: INR
+        tax_rate:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Tax Rate
+        monthly_loading:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Monthly Loading
+        max_total_discount:
+          type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          title: Max Total Discount
+        products:
+          additionalProperties:
+            $ref: '#/components/schemas/ProductRules-Output'
+          propertyNames:
+            enum:
+            - HEALTH
+            - MOTOR
+            - LIFE
+          type: object
+          title: Products
+      additionalProperties: false
+      type: object
+      required:
+      - tax_rate
+      - monthly_loading
+      - max_total_discount
+      - products
+      title: RuleSetConfig
+    RuleSetIn:
+      properties:
+        config:
+          $ref: '#/components/schemas/RuleSetConfig-Input'
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - config
+      title: RuleSetIn
+    RuleSetOut:
+      properties:
+        version:
+          type: integer
+          title: Version
+        status:
+          type: string
+          title: Status
+        config:
+          $ref: '#/components/schemas/RuleSetConfig-Output'
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        created_by:
+          type: string
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        activated_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Activated By
+        activated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Activated At
+      type: object
+      required:
+      - version
+      - status
+      - config
+      - notes
+      - created_by
+      - created_at
+      - activated_by
+      - activated_at
+      title: RuleSetOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

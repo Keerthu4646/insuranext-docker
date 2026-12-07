@@ -1,0 +1,10 @@
+[project]
+name = "claims-service"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["insurance-common"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Dialect sqlite"]
